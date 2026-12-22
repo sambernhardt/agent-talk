@@ -5,6 +5,8 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {voicePaceInstruction} from '../relay/voice-pace.mjs';
 import {installProjects} from './install.mjs';
 import {pickChat} from '../terminal/picker.mjs';
 import {main as terminal} from '../terminal/cli.mjs';
@@ -59,17 +61,24 @@ async function freePort() {
 async function run() {
   const args=process.argv.slice(2);
   if(args.includes('--help') || args.includes('-h')) {
-    console.log('agent-talk\nUsage: agent-talk [setup | preview | --demo | --help]\n       agent-talk install-codex-voice-action [PROJECT_DIR ...]\n\nChoose an agent, filter your chats, and press Enter to start voice.\nCodex supported; Claude coming soon.\nRequires macOS, Swift command line tools, Codex CLI with queue support,\nand an AI Gateway token. S start, X stop, M mute, Q quit.\ninstall-codex-voice-action adds a Codex Voice toolbar action to each project (default: current directory).\nsetup replaces the saved token; AI_GATEWAY_API_KEY overrides saved credentials.');return;
+    console.log('agent-talk\nUsage: agent-talk [--pace slow|normal|fast]\n       agent-talk [setup | preview | --demo | --help]\n       agent-talk install-codex-voice-action [PROJECT_DIR ...]\n\nChoose an agent, filter your chats, and press Enter to start voice.\nCodex supported; Claude coming soon.\nRequires macOS, Swift command line tools, Codex CLI with queue support,\nand an AI Gateway token. S start, X stop, M mute, Q quit.\ninstall-codex-voice-action adds a Codex Voice toolbar action to each project (default: current directory).\nsetup replaces the saved token; AI_GATEWAY_API_KEY overrides saved credentials.\n--pace sets speaking pace (default: normal).');return;
   }
   if(args[0]==='preview') { if(args.length!==1)throw Error('Usage: agent-talk preview');return preview(); }
   if(args[0]==='install-codex-voice-action') {
     if(args.slice(1).some(arg=>arg.startsWith('-'))) throw Error('Usage: agent-talk install-codex-voice-action [PROJECT_DIR ...]');
     process.exitCode=await installProjects(args.slice(1));return;
   }
-  if(args.length>1 || (args.length && !['setup','--demo'].includes(args[0]))) throw Error('Unknown argument. Run agent-talk --help.');
+  const command = args.length === 1 && ['setup','--demo'].includes(args[0]) ? args[0] : null;
+  let pace;
+  if (!command) {
+    const {values, tokens} = parseArgs({args, options:{pace:{type:'string'}}, tokens:true});
+    if (tokens.length > 1) throw Error('Pass --pace only once.');
+    pace = values.pace;
+    voicePaceInstruction(pace, '--pace');
+  }
   if(!process.stdin.isTTY || !process.stdout.isTTY) throw Error('Run agent-talk in an interactive terminal.');
-  if(args[0]==='--demo') return terminal(['--demo']);
-  if(args[0]==='setup') { if(await credentials(true)) console.log('AI Gateway token saved. Run agent-talk to begin.'); return; }
+  if(command==='--demo') return terminal(['--demo']);
+  if(command==='setup') { if(await credentials(true)) console.log('AI Gateway token saved. Run agent-talk to begin.'); return; }
   if(process.platform!=='darwin') throw Error('agent-talk currently requires macOS.');
   const key=await credentials(); if(!key) return;
   let agent;
@@ -85,7 +94,7 @@ async function run() {
   const port=await freePort(); const origin=`http://127.0.0.1:${port}`;
   console.log('Starting local voice relay…');
   const relay=spawn(process.execPath,[fileURLToPath(new URL('../relay/server.mjs',import.meta.url))],{
-    env:{...process.env,PORT:String(port),AI_GATEWAY_API_KEY:key,CODEX_VOICE_DIAGNOSTICS_PATH:path.join(configDir,'diagnostics.jsonl')},stdio:['ignore','pipe','pipe']});
+    env:{...process.env,PORT:String(port),AI_GATEWAY_API_KEY:key,AGENT_TALK_VOICE_PACE:pace ?? 'normal',CODEX_VOICE_DIAGNOSTICS_PATH:path.join(configDir,'diagnostics.jsonl')},stdio:['ignore','pipe','pipe']});
   let exited=false, failure=null;
   relay.once('error',error=>{failure=error;});relay.once('exit',()=>{exited=true;});
   // Never forward provider output or credentials into the terminal.

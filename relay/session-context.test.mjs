@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {sessionContext} from './session-context.mjs';
 import {SessionCost} from './session-cost.mjs';
 import {formatHandoff} from './handoff.mjs';
+test('the session snapshot reports GPT-Live 1.2',()=>{
+ const c={costSession:new SessionCost('session',0),threadId:'chat',jobs:[]};
+ assert.equal(sessionContext(c,0).model,'openai/gpt-live-1.2');
+});
 test('handoff carries exact timestamped application data without credentials or transcripts',()=>{
  const c={costSession:new SessionCost('session',0),threadId:'chat',closing:false,jobs:[{id:'job',started:true}]};
  c.costSession.usage(60,60000);

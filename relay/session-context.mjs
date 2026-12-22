@@ -1,10 +1,12 @@
+export const LIVE_MODEL = 'openai/gpt-live-1.2';
+
 export function sessionContext(client, now = Date.now(), diagnostics = true) {
   if (!client.costSession) return null;
   return {
     ...client.costSession.snapshot(now), sampledAt: new Date(now).toISOString(),
     providerUsageSeconds: client.costSession.usageSeconds,
     state: client.closing ? 'closing' : 'active',
-    selectedChatId: client.threadId, model: 'openai/gpt-live-1', currency: 'USD',
+    selectedChatId: client.threadId, model: LIVE_MODEL, currency: 'USD',
     scope: 'Voice only; excludes handoff-model calls and Codex work. Live cost is an estimate, not an invoice.',
     ...(diagnostics ? {handoffDiagnostics: {lastInputAt:client.lastInputAt ?? null,events:client.handoffEvents ?? []}} : {}),
     recentHandoffFailures: client.recentFailures ?? [],

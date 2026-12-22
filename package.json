@@ -32,6 +32,7 @@
     "relay/replies.mjs",
     "relay/reply-watcher.mjs",
     "relay/server.mjs",
+    "relay/voice-pace.mjs",
     "relay/session-context.mjs",
     "relay/session-cost.mjs",
     "terminal/screen.mjs",
